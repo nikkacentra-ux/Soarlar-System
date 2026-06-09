@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Quest: Solar System Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #050510;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        h1, h2, h3, .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* 16:9 Game Container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            aspect-ratio: 16 / 9;
+            background: radial-gradient(circle at center, #111 0%, #000 100%);
+            border: 4px solid #334466;
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(50, 100, 255, 0.2), inset 0 0 50px rgba(0, 0, 0, 0.8);
+            overflow: hidden;
+        }
+
+        /* Moving Star Background */
+        .stars {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: transparent url('data:image/svg+xml;utf8,<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="1.5" fill="white" opacity="0.8"/><circle cx="200" cy="150" r="1" fill="white" opacity="0.5"/><circle cx="350" cy="50" r="2" fill="white" opacity="0.9"/><circle cx="100" cy="300" r="1" fill="white" opacity="0.4"/><circle cx="300" cy="350" r="1.5" fill="white" opacity="0.7"/><circle cx="250" cy="250" r="0.5" fill="white" opacity="0.3"/></svg>') repeat;
+            animation: moveStars 100s linear infinite;
+            z-index: 0;
+        }
+
+        @keyframes moveStars {
+            from { background-position: 0 0; }
+            to { background-position: -1000px 500px; }
+        }
+
+        /* 3D Planets styling (Proportional Sizes) 
+           Base unit: Earth = 14px (Scaled for UI)
+           Sizes: Mercury(0.38), Venus(0.95), Earth(1), Mars(0.53), Jupiter(11.2), Saturn(9.4), Uranus(4), Neptune(3.8) 
+        */
+        .planet-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 90%;
+            margin: 0 auto;
+            height: 160px;
+            padding: 10px;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+            z-index: 10;
+            position: relative;
+        }
+
+        .planet-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .planet-label {
+            font-size: 0.7rem;
+            color: #88aaff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.7;
+        }
+
+        .planet {
+            border-radius: 50%;
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.9), 0 0 10px rgba(255,255,255,0.1);
+            transition: transform 0.3s;
+        }
+
+        .planet:hover {
+            transform: scale(1.1);
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.9), 0 0 20px rgba(255,255,255,0.4);
+        }
+
+        .mercury { width: 5.3px; height: 5.3px; background: radial-gradient(circle at 30% 30%, #b5b5b5, #505050); }
+        .venus { width: 13.3px; height: 13.3px; background: radial-gradient(circle at 30% 30%, #e8c68a, #996e32); }
+        .earth { width: 14px; height: 14px; background: radial-gradient(circle at 30% 30%, #4b9fe3, #16487d); }
+        .mars { width: 7.4px; height: 7.4px; background: radial-gradient(circle at 30% 30%, #c1440e, #5c1c02); }
+        .jupiter { width: 156.8px; height: 156.8px; background: radial-gradient(circle at 30% 30%, #d8ca9d, #a57c5b, #c49a71); }
+        
+        /* Saturn needs rings */
+        .saturn-wrap { position: relative; display: flex; justify-content: center; align-items: center; width: 131.6px; height: 131.6px;}
+        .saturn { width: 131.6px; height: 131.6px; background: radial-gradient(circle at 30% 30%, #ead6b8, #a88a64); }
+        .saturn-ring {
+            position: absolute;
+            width: 200%; height: 35%;
+            border-radius: 50%;
+            border: 8px solid rgba(220, 200, 160, 0.8);
+            border-top: 8px solid transparent; /* Creates 3D depth, passing behind planet */
+            transform: rotate(-15deg);
+            box-shadow: 0 4px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .uranus { width: 56px; height: 56px; background: radial-gradient(circle at 30% 30%, #b2e6e6, #418a8a); }
+        .neptune { width: 53.2px; height: 53.2px; background: radial-gradient(circle at 30% 30%, #5b5ddf, #1a1b5c); }
+
+        /* UI Elements */
+        .glass-panel {
+            background: rgba(10, 20, 40, 0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+            border: 1px solid #3b82f6;
+            transition: all 0.2s;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+        }
+        .btn:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+        .btn:active { transform: translateY(0); }
+        
+        .choice-btn {
+            background: rgba(30, 40, 70, 0.7);
+            border: 2px solid #3b82f6;
+            transition: all 0.2s;
+        }
+        .choice-btn:hover:not(:disabled) {
+            background: rgba(59, 130, 246, 0.3);
+            transform: scale(1.02);
+        }
+        .choice-btn.correct { background: #059669; border-color: #10b981; }
+        .choice-btn.incorrect { background: #e11d48; border-color: #f43f5e; opacity: 0.7;}
+        
+        /* Screens */
+        .screen { position: absolute; inset: 0; display: flex; flex-direction: column; z-index: 10; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+        .screen.active { opacity: 1; pointer-events: auto; }
+
+        .scanline {
+            position: absolute; inset: 0;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1));
+            background-size: 100% 4px;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        .hud-overlay {
+            position: absolute; inset: 0;
+            border: 20px solid rgba(255,255,255,0.02);
+            border-radius: 16px;
+            pointer-events: none;
+            z-index: 90;
+            box-shadow: inset 0 0 20px rgba(0,255,255,0.05);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="stars"></div>
+    <div class="scanline"></div>
+    <div class="hud-overlay"></div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="screen active justify-center items-center">
+        <div class="glass-panel p-10 text-center max-w-2xl">
+            <h1 class="text-5xl md:text-6xl font-black text-blue-400 mb-4 tracking-wider" style="text-shadow: 0 0 20px rgba(96,165,250,0.6);">SPACE QUEST</h1>
+            <h2 class="text-2xl text-white mb-6 font-orbitron">Solar System Explorer</h2>
+            <p class="text-gray-300 mb-8 text-lg">Greetings, Grade 5 Cadet! Your mission is to travel through our solar system. Answer science queries to power your spaceship's warp drive. Observe the real proportional sizes of the planets on your scanners!</p>
+            <button onclick="startGame()" class="btn px-10 py-4 rounded-full text-xl font-bold uppercase tracking-widest text-white">Initiate Launch</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+        <!-- Top Bar -->
+        <div class="flex justify-between items-center p-4 bg-black bg-opacity-50 border-b border-blue-900 z-20">
+            <div class="font-orbitron text-xl text-blue-400">Level: <span id="ui-level" class="text-white">1</span> - <span id="ui-level-name" class="text-gray-400 text-sm">Orbital Rookie</span></div>
+            <div class="font-orbitron text-2xl text-green-400">Score: <span id="ui-score" class="text-white">0</span></div>
+            <button onclick="toggleMusic()" id="music-btn" class="text-gray-400 hover:text-white flex items-center gap-2 text-sm uppercase tracking-wider font-orbitron border border-gray-600 px-3 py-1 rounded">
+                <span id="music-status">Audio: OFF</span>
+            </button>
+        </div>
+
+        <!-- Proportional Solar System Display -->
+        <div class="planet-container">
+            <div class="planet-wrap"><div class="planet mercury"></div><div class="planet-label">Mercury</div></div>
+            <div class="planet-wrap"><div class="planet venus"></div><div class="planet-label">Venus</div></div>
+            <div class="planet-wrap"><div class="planet earth"></div><div class="planet-label">Earth</div></div>
+            <div class="planet-wrap"><div class="planet mars"></div><div class="planet-label">Mars</div></div>
+            <div class="planet-wrap"><div class="planet jupiter"></div><div class="planet-label">Jupiter</div></div>
+            <div class="planet-wrap">
+                <div class="saturn-wrap">
+                    <div class="planet saturn"></div>
+                    <div class="saturn-ring"></div>
+                </div>
+                <div class="planet-label">Saturn</div>
+            </div>
+            <div class="planet-wrap"><div class="planet uranus"></div><div class="planet-label">Uranus</div></div>
+            <div class="planet-wrap"><div class="planet neptune"></div><div class="planet-label">Neptune</div></div>
+        </div>
+
+        <!-- Question Area -->
+        <div class="flex-1 flex items-center justify-center p-6 z-20">
+            <div class="glass-panel w-full max-w-4xl p-8 text-center relative">
+                <!-- Feedback overlay -->
+                <div id="feedback-overlay" class="absolute inset-0 flex items-center justify-center rounded-12 z-30 opacity-0 pointer-events-none transition-opacity duration-200">
+                    <h2 id="feedback-text" class="text-6xl font-black font-orbitron" style="text-shadow: 0 0 20px black;"></h2>
+                </div>
+
+                <div class="text-blue-400 text-sm font-orbitron mb-2 tracking-widest uppercase">Incoming Transmission...</div>
+                <h2 id="question-text" class="text-3xl md:text-4xl font-bold mb-8 min-h-[80px] flex items-center justify-center">Question text goes here?</h2>
+                
+                <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Buttons injected via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Complete Screen -->
+    <div id="level-screen" class="screen justify-center items-center">
+        <div class="glass-panel p-10 text-center max-w-xl">
+            <h2 class="text-4xl font-black text-green-400 mb-4 font-orbitron">WARP SUCCESSFUL!</h2>
+            <p id="level-msg" class="text-xl text-white mb-6">You have completed the sector.</p>
+            <button onclick="nextLevel()" class="btn px-8 py-3 rounded-full text-lg font-bold text-white">Proceed to Next Sector</button>
+        </div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="end-screen" class="screen justify-center items-center">
+        <div class="glass-panel p-10 text-center max-w-2xl">
+            <h1 class="text-5xl font-black text-blue-400 mb-4 font-orbitron">MISSION COMPLETE</h1>
+            <p class="text-2xl text-gray-300 mb-4">Final Score: <span id="final-score" class="text-green-400 font-bold text-4xl">0</span></p>
+            <p id="rank-text" class="text-xl text-yellow-400 mb-8 font-orbitron"></p>
+            <button onclick="resetGame()" class="btn px-8 py-3 rounded-full text-lg font-bold text-white">Play Again</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Data ---
+    const levels = [
+        {
+            name: "Orbital Rookie",
+            questions: [
+                { q: "Which planet is closest to the Sun?", options: ["Venus", "Earth", "Mercury", "Mars"], answer: 2 },
+                { q: "What is the largest planet in our solar system?", options: ["Saturn", "Jupiter", "Neptune", "Earth"], answer: 1 },
+                { q: "Which planet is known as the Red Planet?", options: ["Mars", "Venus", "Jupiter", "Mercury"], answer: 0 },
+                { q: "The Sun is actually a huge...?", options: ["Planet", "Comet", "Asteroid", "Star"], answer: 3 },
+                { q: "Which is the only planet currently known to support life?", options: ["Mars", "Venus", "Earth", "Kepler-22b"], answer: 2 }
+            ]
+        },
+        {
+            name: "Space Explorer",
+            questions: [
+                { q: "Which is the hottest planet because of its thick, toxic atmosphere?", options: ["Mercury", "Mars", "Venus", "Jupiter"], answer: 2 },
+                { q: "Which planet has the most visible and extensive ring system?", options: ["Uranus", "Neptune", "Saturn", "Jupiter"], answer: 2 },
+                { q: "What mostly separates the inner rocky planets from the outer gas giants?", options: ["A black hole", "The Asteroid Belt", "A ring of ice", "Nothing"], answer: 1 },
+                { q: "Which planet rotates on its side, rolling like a barrel?", options: ["Uranus", "Venus", "Neptune", "Saturn"], answer: 0 },
+                { q: "Which planet is the farthest from the Sun?", options: ["Uranus", "Pluto", "Neptune", "Saturn"], answer: 2 }
+            ]
+        },
+        {
+            name: "Galactic Commander",
+            questions: [
+                { q: "Which giant planet features a massive storm known as the Great Red Spot?", options: ["Mars", "Jupiter", "Saturn", "Neptune"], answer: 1 },
+                { q: "Which planet is often called Earth's 'sister planet' because of its similar size?", options: ["Mars", "Mercury", "Neptune", "Venus"], answer: 3 },
+                { q: "Which planet has a famous large moon named Titan?", options: ["Jupiter", "Uranus", "Saturn", "Neptune"], answer: 2 },
+                { q: "Which planet has the strongest, fastest winds in the solar system?", options: ["Jupiter", "Mars", "Neptune", "Saturn"], answer: 2 },
+                { q: "True or False: The four outer planets are made mostly of gas and liquid.", options: ["True", "False", "Only Jupiter is", "Only Saturn is"], answer: 0 }
+            ]
+        }
+    ];
+
+    // --- State ---
+    let currentLevel = 0;
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let isTransitioning = false;
+
+    // --- Audio Engine (Web Audio API) ---
+    let audioCtx = null;
+    let bgOsc1 = null, bgOsc2 = null, bgGain = null, lfo = null;
+    let isMusicPlaying = false;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+        }
+    }
+
+    function toggleMusic() {
+        initAudio();
+        const btn = document.getElementById("music-status");
+        
+        if (isMusicPlaying) {
+            stopBgMusic();
+            btn.innerText = "Audio: OFF";
+            btn.classList.remove('text-blue-400');
+        } else {
+            playBgMusic();
+            btn.innerText = "Audio: ON";
+            btn.classList.add('text-blue-400');
+        }
+        isMusicPlaying = !isMusicPlaying;
+    }
+
+    function playBgMusic() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        // Create a spacey drone
+        bgOsc1 = audioCtx.createOscillator();
+        bgOsc2 = audioCtx.createOscillator();
+        bgGain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        bgOsc1.type = 'sine';
+        bgOsc1.frequency.value = 110; // A2
+        
+        bgOsc2.type = 'triangle';
+        bgOsc2.frequency.value = 110.5; // Slight detune for phasing
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 400;
+
+        bgGain.gain.value = 0.1; // Low volume
+
+        // LFO for volume swell
+        lfo = audioCtx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.1; // Very slow
+        const lfoGain = audioCtx.createGain();
+        lfoGain.gain.value = 0.05;
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(bgGain.gain);
+
+        bgOsc1.connect(filter);
+        bgOsc2.connect(filter);
+        filter.connect(bgGain);
+        bgGain.connect(audioCtx.destination);
+
+        bgOsc1.start();
+        bgOsc2.start();
+        lfo.start();
+    }
+
+    function stopBgMusic() {
+        if (bgOsc1) {
+            bgOsc1.stop();
+            bgOsc2.stop();
+            lfo.stop();
+            bgOsc1.disconnect();
+            bgOsc2.disconnect();
+            bgGain.disconnect();
+        }
+    }
+
+    function playSoundEffect(type) {
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'correct') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now);
+            osc.stop(now + 0.5);
+        } else if (type === 'incorrect') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+    }
+
+    // --- Game Logic ---
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function startGame() {
+        initAudio();
+        // Don't auto-play music unless user clicked toggle, but we initialize context
+        currentLevel = 0;
+        score = 0;
+        updateUI();
+        showScreen('game-screen');
+        loadQuestion();
+    }
+
+    function updateUI() {
+        document.getElementById('ui-level').innerText = currentLevel + 1;
+        document.getElementById('ui-level-name').innerText = levels[currentLevel].name;
+        
+        // Animate score increment
+        const scoreEl = document.getElementById('ui-score');
+        scoreEl.innerText = score;
+        scoreEl.classList.add('text-yellow-300', 'scale-125');
+        setTimeout(() => scoreEl.classList.remove('text-yellow-300', 'scale-125'), 300);
+    }
+
+    function loadQuestion() {
+        isTransitioning = false;
+        const qData = levels[currentLevel].questions[currentQuestionIndex];
+        document.getElementById('question-text').innerText = qData.q;
+        
+        const container = document.getElementById('choices-container');
+        container.innerHTML = '';
+        
+        qData.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn w-full p-4 text-left text-lg rounded-xl text-white font-semibold flex items-center shadow-lg';
+            btn.innerHTML = `<span class="bg-blue-900 text-blue-300 w-8 h-8 rounded-full flex items-center justify-center mr-4 font-orbitron">${['A','B','C','D'][index]}</span> ${opt}`;
+            btn.onclick = () => handleAnswer(index, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(selectedIndex, btnElement) {
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        const qData = levels[currentLevel].questions[currentQuestionIndex];
+        const isCorrect = selectedIndex === qData.answer;
+        const btns = document.querySelectorAll('.choice-btn');
+
+        // Disable all buttons
+        btns.forEach(b => b.disabled = true);
+
+        const overlay = document.getElementById('feedback-overlay');
+        const overlayText = document.getElementById('feedback-text');
+
+        if (isCorrect) {
+            playSoundEffect('correct');
+            btnElement.classList.add('correct');
+            score += 10;
+            updateUI();
+            
+            overlay.classList.remove('opacity-0');
+            overlay.style.backgroundColor = 'rgba(16, 185, 129, 0.2)';
+            overlayText.innerText = "CORRECT! +10";
+            overlayText.className = "text-6xl font-black font-orbitron text-green-400 drop-shadow-2xl";
+            
+        } else {
+            playSoundEffect('incorrect');
+            btnElement.classList.add('incorrect');
+            // Highlight correct answer
+            btns[qData.answer].classList.add('correct');
+            
+            overlay.classList.remove('opacity-0');
+            overlay.style.backgroundColor = 'rgba(225, 29, 72, 0.2)';
+            overlayText.innerText = "INCORRECT";
+            overlayText.className = "text-6xl font-black font-orbitron text-red-400 drop-shadow-2xl";
+        }
+
+        setTimeout(() => {
+            overlay.classList.add('opacity-0');
+            currentQuestionIndex++;
+            if (currentQuestionIndex < levels[currentLevel].questions.length) {
+                loadQuestion();
+            } else {
+                completeLevel();
+            }
+        }, 1500);
+    }
+
+    function completeLevel() {
+        currentLevel++;
+        if (currentLevel < levels.length) {
+            document.getElementById('level-msg').innerText = `Sector ${currentLevel} Secured. Preparing warp drive for "${levels[currentLevel].name}".`;
+            showScreen('level-screen');
+        } else {
+            endGame();
+        }
+    }
+
+    function nextLevel() {
+        currentQuestionIndex = 0;
+        updateUI();
+        showScreen('game-screen');
+        loadQuestion();
+    }
+
+    function endGame() {
+        document.getElementById('final-score').innerText = score;
+        let rank = "";
+        const maxScore = levels.length * 5 * 10; // 3 levels * 5 qs * 10 pts = 150
+        
+        if (score === maxScore) rank = "Galactic Legend! Perfect Score!";
+        else if (score >= maxScore * 0.8) rank = "Master Astronaut!";
+        else if (score >= maxScore * 0.5) rank = "Capable Explorer.";
+        else rank = "Space Cadet in Training. Keep learning!";
+        
+        document.getElementById('rank-text').innerText = rank;
+        showScreen('end-screen');
+    }
+
+    function resetGame() {
+        currentLevel = 0;
+        currentQuestionIndex = 0;
+        score = 0;
+        updateUI();
+        showScreen('start-screen');
+    }
+</script>
+
+</body>
+</html>
